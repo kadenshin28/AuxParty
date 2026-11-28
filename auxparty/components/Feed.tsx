@@ -4,7 +4,15 @@ import { useEffect, useState } from "react";
 import NowPlaying from "./NowPlaying";
 import RecentlyPlayed from "./RecentlyPlayed";
 import AddFriends from "./AddFriends";
+import Explore from "./Explore";
 import { friends as initialFriends } from "../lib/friends";
+import {
+  HomeIcon,
+  FriendsIcon,
+  ExploreIcon,
+  InboxIcon,
+  ProfileIcon,
+} from "./NavIcons";
 
 type Friend = {
   name: string;
@@ -15,11 +23,11 @@ type Friend = {
 type Page = "home" | "friends" | "explore" | "inbox" | "profile";
 
 const navigation = [
-  { id: "home", label: "Home", icon: "🏠︎" },
-  { id: "friends", label: "Friends", icon: "♧" },
-  { id: "explore", label: "Explore", icon: "⌕" },
-  { id: "inbox", label: "Inbox", icon: "✉" },
-  { id: "profile", label: "Profile", icon: "○" },
+  { id: "home", label: "Home", icon: HomeIcon },
+  { id: "friends", label: "Friends", icon: FriendsIcon },
+  { id: "explore", label: "Explore", icon: ExploreIcon },
+  { id: "inbox", label: "Inbox", icon: InboxIcon },
+  { id: "profile", label: "Profile", icon: ProfileIcon },
 ] as const;
 
 export default function Feed() {
@@ -140,49 +148,7 @@ useEffect(() => {
         )}
 
         {/* EXPLORE */}
-        {page === "explore" && (
-          <section>
-            <div className="mb-8">
-              <p className="text-sm font-medium text-purple-400">DISCOVER</p>
-              <h2 className="mt-2 text-3xl font-bold">Explore</h2>
-              <p className="mt-2 text-sm text-neutral-400">
-                Find new music and discover what people love.
-              </p>
-            </div>
-
-            <div className="grid grid-cols-2 gap-4">
-              <button className="rounded-2xl border border-white/10 bg-gradient-to-br from-purple-900 to-[#15151f] p-5 text-left transition hover:scale-[1.02]">
-                <span className="text-3xl">♫</span>
-                <h3 className="mt-6 font-bold">Popular music</h3>
-                <p className="mt-1 text-xs text-neutral-400">
-                  Discover trending songs
-                </p>
-              </button>
-
-              <button className="rounded-2xl border border-white/10 bg-gradient-to-br from-pink-900 to-[#15151f] p-5 text-left transition hover:scale-[1.02]">
-                <span className="text-3xl">♡</span>
-                <h3 className="mt-6 font-bold">New artists</h3>
-                <p className="mt-1 text-xs text-neutral-400">
-                  Find your next favorite
-                </p>
-              </button>
-            </div>
-
-            <div className="mt-6 rounded-2xl border border-white/10 bg-[#15151f] p-6">
-              <h3 className="font-semibold">Music discovery</h3>
-              <p className="mt-2 text-sm text-neutral-400">
-                Explore music your friends are listening to and find something
-                new.
-              </p>
-              <button
-                onClick={() => setPage("home")}
-                className="mt-4 text-sm font-semibold text-purple-400 hover:text-purple-300"
-              >
-                Browse your feed →
-              </button>
-            </div>
-          </section>
-        )}
+        {page === "explore" && <Explore />}
 
         {/* INBOX */}
         {page === "inbox" && (
@@ -267,35 +233,37 @@ useEffect(() => {
       </div>
 
       {/* Bottom Navigation */}
-      <nav className="fixed bottom-0 left-0 right-0 z-30 border-t border-white/10 bg-[#111118]/95 backdrop-blur-xl">
-        <div className="mx-auto grid max-w-2xl grid-cols-5 px-2 pb-[env(safe-area-inset-bottom)]">
-          {navigation.map((item) => {
-            const active = page === item.id;
+<nav className="fixed bottom-0 left-0 right-0 z-30 border-t border-white/10 bg-[#111118]/95 backdrop-blur-xl">
+  <div className="mx-auto grid max-w-2xl grid-cols-5 px-2 pb-[env(safe-area-inset-bottom)]">
+    {navigation.map((item) => {
+      const active = page === item.id;
+      const Icon = item.icon;
 
-            return (
-              <button
-                key={item.id}
-                onClick={() => setPage(item.id)}
-                className={`relative flex flex-col items-center justify-center gap-1 py-3 transition ${
-                  active
-                    ? "text-purple-400"
-                    : "text-neutral-500 hover:text-neutral-300"
-                }`}
-              >
-                <span className={`text-2xl ${active ? "scale-110" : ""}`}>
-                  {item.icon}
-                </span>
+      return (
+        <button
+          key={item.id}
+          onClick={() => setPage(item.id)}
+          className={`relative flex flex-col items-center justify-center gap-1 py-3 transition ${
+            active
+              ? "text-purple-400"
+              : "text-neutral-500 hover:text-neutral-300"
+          }`}
+        >
+          <Icon
+            active={active}
+            className={`h-6 w-6 transition ${active ? "scale-110" : ""}`}
+          />
 
-                <span className="text-[10px] font-medium">{item.label}</span>
+          <span className="text-[10px] font-medium">{item.label}</span>
 
-                {active && (
-                  <span className="absolute bottom-0 h-0.5 w-8 rounded-full bg-purple-500" />
-                )}
-              </button>
-            );
-          })}
-        </div>
-      </nav>
+          {active && (
+            <span className="absolute bottom-0 h-0.5 w-8 rounded-full bg-purple-500" />
+          )}
+        </button>
+      );
+    })}
+  </div>
+</nav>
     </main>
   );
 }
