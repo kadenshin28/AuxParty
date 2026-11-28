@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { spotifySearchUrl } from "../lib/spotifyLink";
 
 type Track = {
   id: string;
@@ -168,24 +169,25 @@ export default function Explore() {
                   {index + 1}
                 </span>
 
-                {t.cover ? (
-                  <img
-                    src={t.cover}
-                    alt=""
-                    className="h-12 w-12 rounded-lg object-cover"
-                  />
-                ) : (
-                  <div className="flex h-12 w-12 items-center justify-center rounded-lg bg-[#0c0c14] text-xl">
-                    ♫
-                  </div>
-                )}
+                      <a
+                        href={spotifySearchUrl(t.title, t.artist)}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="flex min-w-0 flex-1 items-center gap-4"
+                      >
+                        {t.cover ? (
+                          <img src={t.cover} alt="" className="h-12 w-12 rounded-lg object-cover" />
+                        ) : (
+                          <div className="flex h-12 w-12 items-center justify-center rounded-lg bg-[#0c0c14] text-xl">
+                            ♫
+                          </div>
+                        )}
 
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-semibold">{t.title}</p>
-                  <p className="truncate text-xs text-neutral-400">
-                    {t.artist}
-                  </p>
-                </div>
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate text-sm font-semibold hover:underline">{t.title}</p>
+                          <p className="truncate text-xs text-neutral-400">{t.artist}</p>
+                        </div>
+                      </a>
 
                 {t.preview && (
                   <button

@@ -11,15 +11,14 @@ export default function SetupPage() {
   const [spotifyConnected, setSpotifyConnected] = useState(false);
   const [profilePicture, setProfilePicture] = useState("");
 
-  // Check Spotify connection
-  useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-
-    if (params.get("spotify") === "connected") {
-      setSpotifyConnected(true);
-    }
-  }, []);
-
+ useEffect(() => {
+  fetch("/api/spotify/status")
+    .then((r) => r.json())
+    .then((d) => {
+      if (d.connected) setSpotifyConnected(true);
+    })
+    .catch(() => {});
+}, []);
   // Handle profile picture upload
   function handleImageUpload(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
@@ -101,22 +100,17 @@ export default function SetupPage() {
               </label>
 
               <label className="relative group cursor-pointer">
-
-                <div className="w-28 h-28 rounded-full overflow-hidden border-2 border-white/10 bg-[#0c0c14] flex items-center justify-center transition group-hover:border-purple-500">
-
-                  {profilePicture ? (
-                    <img
-                      src={profilePicture}
-                      alt="Profile preview"
-                      className="w-full h-full object-cover"
-                    />
-                  ) : (
-                    <span className="text-4xl text-neutral-500">
-                      +
-                    </span>
-                  )}
-
-                </div>
+                  <div className="w-40 h-40 rounded-full overflow-hidden border-2 border-white/10 bg-[#0c0c14] flex items-center justify-center transition group-hover:border-purple-500">
+                    {profilePicture ? (
+                      <img
+                        src={profilePicture}
+                        alt="Profile preview"
+                        className="w-full h-full object-cover"
+                      />
+                    ) : (
+                      <span className="text-6xl text-neutral-500">+</span>
+                    )}
+                  </div>
 
                 <div className="absolute bottom-0 right-0 w-9 h-9 rounded-full bg-purple-600 border-4 border-[#15151f] flex items-center justify-center text-white">
                   <span className="text-lg">+</span>
@@ -193,11 +187,6 @@ export default function SetupPage() {
           </form>
 
         </div>
-
-        <p className="text-center text-xs text-gray-600 mt-8">
-          Your music. Your people. Your party.
-        </p>
-
       </div>
     </main>
   );

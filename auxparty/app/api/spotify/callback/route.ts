@@ -1,6 +1,6 @@
 // app/api/spotify/callback/route.ts
 import { NextRequest, NextResponse } from "next/server";
-
+import {saveProfile} from "../../../../lib/userStore";
 export async function GET(req: NextRequest) {
   const base = new URL(process.env.SPOTIFY_REDIRECT_URI!).origin;
 
@@ -50,6 +50,37 @@ export async function GET(req: NextRequest) {
   }
 
   const tokens = await tokenRes.json();
+  let spotifyUserId: string | null = null;
+
+try {
+  const headers = { Authorization: `Bearer ${tokens.access_token}` };
+  const [meRes, likedRes] = await Promise.all([
+    fetch("https://api.spotify.com/v1/me", { headers }),
+    fetch("https://api.spotify.com/v1/me/tracks?limit=10", { headers }),
+  ]);
+
+  if (meRes.ok) {
+    const me = await meRes.json();
+    const liked = likedRes.ok ? await likedRes.json() : { items: [] };
+    spotifyUserId = me.id;
+
+    await saveProfile({
+      id: me.id,
+      name: me.display_name ?? me.id,
+      avatar: me.images?.[0]?.url ?? null,
+      followers: me.followers?.total ?? 0,
+      likedSongs: (liked.items ?? []).map((i: any) => ({
+        id: i.track.id,
+        title: i.track.name,
+        artist: i.track.artists.map((a: any) => a.name).join(", "),
+        cover: i.track.album?.images?.[1]?.url ?? null,
+      })),
+    });
+  }
+} catch (err) {
+  // Never block sign-in because the database save failed
+  console.error("Profile sync failed:", err);
+}
   const res = NextResponse.redirect(new URL("/feed", base));
 
   res.cookies.set("spotify_access_token", tokens.access_token, {
@@ -64,6 +95,14 @@ export async function GET(req: NextRequest) {
     maxAge: 60 * 60 * 24 * 30,
     path: "/",
   });
+  if (spotifyUserId) {
+  res.cookies.set("spotify_user_id", spotifyUserId, {
+    httpOnly: true,
+    sameSite: "lax",
+    maxAge: 60 * 60 * 24 * 30,
+    path: "/",
+  });
+}
   res.cookies.delete("spotify_state");
   return res;
 }
