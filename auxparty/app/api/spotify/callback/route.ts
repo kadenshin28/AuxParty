@@ -1,12 +1,15 @@
 import { NextRequest, NextResponse } from "next/server";
 
 export async function GET(req: NextRequest) {
+  // Redirect back to the same address Spotify used (127.0.0.1), not whatever req.url says
+  const base = new URL(process.env.SPOTIFY_REDIRECT_URI!).origin;
+
   const code = req.nextUrl.searchParams.get("code");
   const state = req.nextUrl.searchParams.get("state");
   const savedState = req.cookies.get("spotify_state")?.value;
 
   if (!code || !state || state !== savedState) {
-    return NextResponse.redirect(new URL("/setup?error=spotify", req.url));
+    return NextResponse.redirect(new URL("/setup?error=spotify", base));
   }
 
   const basic = Buffer.from(
@@ -27,12 +30,14 @@ export async function GET(req: NextRequest) {
   });
 
   if (!tokenRes.ok) {
-    return NextResponse.redirect(new URL("/setup?error=spotify", req.url));
+    console.error("Spotify token exchange failed:", tokenRes.status, await tokenRes.text());
+    return NextResponse.redirect(new URL("/setup?error=spotify", base));
   }
 
   const tokens = await tokenRes.json();
 
-  const res = NextResponse.redirect(new URL("/feed", req.url));
+  const res = NextResponse.redirect(new URL("/feed", base));
+
   res.cookies.set("spotify_access_token", tokens.access_token, {
     httpOnly: true,
     maxAge: tokens.expires_in,

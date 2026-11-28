@@ -9,12 +9,12 @@ type NowPlayingProps = {
   artist: string;
 };
 
-type Reaction = "fire" | "thumbsdown" | null;
+type Reaction = "fire" | "thumbsdown" | "like" | null;
 
 export default function NowPlaying({ friend, song, artist }: NowPlayingProps) {
   const [reaction, setReaction] = useState<Reaction>(null);
 
-  function toggle(next: "fire" | "thumbsdown") {
+  function toggle(next: "fire" | "thumbsdown" | "like") {
     setReaction(reaction === next ? null : next);
   }
 
@@ -47,6 +47,13 @@ export default function NowPlaying({ friend, song, artist }: NowPlayingProps) {
         }`}
       >
         👎
+      </button>
+            <button
+        onClick={() => toggle("like")}
+        className={`rounded-full px-3 py-1 text-sm ${
+        reaction === "like" ? "bg-pink-500 text-black" : "bg-neutral-800"        }`}
+      >
+        ❤️
       </button>
     </div>
   </div>

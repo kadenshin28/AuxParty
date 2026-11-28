@@ -59,9 +59,7 @@ export default function SetupPage() {
     // Temporarily save profile picture for the next page
     sessionStorage.setItem("profilePicture", profilePicture);
 
-    router.push(
-      `/party/${code}?name=${encodeURIComponent(hostName)}`
-    );
+   router.push("/feed");
   }
 
   return (
@@ -130,9 +128,9 @@ export default function SetupPage() {
               </label>
 
               <p className="text-xs text-gray-500 mt-3">
-                {profilePicture
-                  ? "Click to change your picture"
-                  : "Upload a picture"}
+                      {profilePicture
+                       ? "Click to change your picture"
+                       : "Upload a picture"}
               </p>
 
             </div>
