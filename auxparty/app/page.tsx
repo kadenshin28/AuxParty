@@ -1,5 +1,7 @@
-import { redirect } from "next/navigation";
-
-export default function Home() {
-  redirect("/feed");
-}
+// next.config.ts
+const nextConfig = {
+  async redirects() {
+    return [{ source: "/", destination: "/feed", permanent: false }];
+  },
+};
+export default nextConfig;

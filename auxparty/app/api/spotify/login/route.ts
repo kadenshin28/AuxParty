@@ -1,12 +1,20 @@
+// app/api/spotify/login/route.ts
 import { NextRequest, NextResponse } from "next/server";
 import { randomBytes } from "crypto";
 
 export async function GET(req: NextRequest) {
   const base = new URL(process.env.SPOTIFY_REDIRECT_URI!).origin;
+  const baseHost = new URL(base).host; // e.g. 127.0.0.1:3000
 
-  // Start the flow on the same address Spotify will send us back to
-  if (req.nextUrl.origin !== base) {
-    return NextResponse.redirect(new URL("/api/spotify/login", base));
+  // Use the real Host header (req.nextUrl.origin can report localhost in dev).
+  // The "redirected" param guarantees we bounce at most once, so no loop.
+  const requestHost = req.headers.get("host");
+  const alreadyBounced = req.nextUrl.searchParams.has("redirected");
+
+  if (requestHost && requestHost !== baseHost && !alreadyBounced) {
+    return NextResponse.redirect(
+      new URL("/api/spotify/login?redirected=1", base)
+    );
   }
 
   const state = randomBytes(16).toString("hex");
@@ -25,6 +33,7 @@ export async function GET(req: NextRequest) {
   );
   res.cookies.set("spotify_state", state, {
     httpOnly: true,
+    sameSite: "lax",
     maxAge: 600,
     path: "/",
   });
