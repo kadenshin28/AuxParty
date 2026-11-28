@@ -70,9 +70,13 @@ export default function SetupPage() {
         {/* Header */}
         <div className="text-center mb-10">
 
-          <div className="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-gradient-to-br from-purple-500 to-pink-500 mb-6 shadow-lg shadow-purple-500/20">
-            <span className="text-3xl">♫</span>
-          </div>
+          <div className="text-center mb-10">
+            <img
+                  src="/auxparty-logo.png"
+                  alt="AuxParty Logo"
+                  className="mx-auto w-30 h-30 object-contain mb-6"
+          />
+        </div>
 
           <h1 className="text-4xl font-bold tracking-tight mb-3">
             Join the party<span className="text-purple-400">.</span>

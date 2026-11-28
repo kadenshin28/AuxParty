@@ -15,6 +15,9 @@ const geistMono = Geist_Mono({
 export const metadata: Metadata = {
   title: "AuxParty",
   description: "Spotify friend tracker",
+  icons: {
+    icon: "/auxparty-logo.png",
+  },
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

@@ -26,31 +26,38 @@ export default function Feed() {
   const [friends, setFriends] = useState<Friend[]>(initialFriends);
   const [page, setPage] = useState<Page>("home");
 
-  useEffect(() => {
-    async function load() {
-      try {
-        const res = await fetch("/api/feed");
-        if (res.ok) {
-          setFriends(await res.json());
-        }
-      } catch {
-        // network hiccup: keep showing the last data
+  
+useEffect(() => {
+  async function load() {
+    try {
+      const res = await fetch("/api/feed", {
+        cache: "no-store",
+      });
+
+      if (res.ok) {
+        setFriends(await res.json());
       }
+    } catch {
+      console.error("Failed to load feed");
     }
+  }
 
-    load();
-    const id = setInterval(load, 10000);
-    return () => clearInterval(id);
-  }, []);
+  load();
+}, []);
 
-  return (
-    <main className="min-h-screen bg-[#09090f] pb-24 text-white">
-      {/* Header */}
-      <header className="sticky top-0 z-20 border-b border-white/10 bg-[#09090f]/95 backdrop-blur-xl">
-        <div className="mx-auto flex max-w-2xl items-center justify-between px-5 py-4">
-          <h1 className="text-xl font-bold tracking-tight">AuxParty</h1>
-        </div>
-      </header>
+
+ return (
+  <main className="min-h-screen bg-[#09090f] pb-24 text-white">
+    {/* Header */}
+    <header className="sticky top-0 z-20 border-b border-white/10 bg-[#09090f]/95 backdrop-blur-xl">
+      <div className="mx-auto flex max-w-2xl items-center justify-between px-5 py-4">
+        <img
+          src="/auxparty-logo.png"
+          alt="AuxParty"
+          className="h-25 w-auto object-contain"
+        />
+      </div>
+    </header>
 
       {/* Page Content */}
       <div className="mx-auto max-w-2xl px-5 py-6">
