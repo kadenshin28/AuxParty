@@ -33,6 +33,7 @@ const navigation = [
 export default function Feed() {
   const [friends, setFriends] = useState<Friend[]>(initialFriends);
   const [page, setPage] = useState<Page>("home");
+  const [me, setMe] = useState<{ name: string; avatar: string | null } | null>(null);
 
   
 useEffect(() => {
@@ -45,10 +46,28 @@ useEffect(() => {
       if (res.ok) {
         setFriends(await res.json());
       }
+            try {
+      const res = await fetch("/api/friends/me", { cache: "no-store" });
+      const spotify = res.ok ? await res.json() : null;
+      const live = spotify?.source === "spotify";
+
+      setMe({
+        name:
+          localStorage.getItem("username") ||
+          (live ? spotify.name : "") ||
+          "Your profile",
+        avatar:
+          localStorage.getItem("profilePicture") ||
+          (live ? spotify.avatar : null),
+      });
+    } catch {
+      console.error("Failed to load profile");
+    }
     } catch {
       console.error("Failed to load feed");
     }
   }
+
 
   load();
 }, []);
@@ -174,42 +193,26 @@ useEffect(() => {
         {/* PROFILE */}
         {page === "profile" && (
           <section>
-            <div className="mb-8">
-              <p className="text-sm font-medium text-purple-400">
-                YOUR ACCOUNT
-              </p>
-              <h2 className="mt-2 text-3xl font-bold">Profile</h2>
-              <p className="mt-2 text-sm text-neutral-400">
-                Your music, your activity.
-              </p>
-            </div>
-
             {/* Profile Card */}
-            <div className="rounded-2xl border border-white/10 bg-[#15151f] p-6">
-              <div className="flex items-center gap-4">
-                <div className="flex h-16 w-16 items-center justify-center rounded-full bg-gradient-to-br from-purple-500 to-pink-500 text-2xl font-bold">
-                  U
-                </div>
+         <div className="flex items-center gap-5">
+                      {me?.avatar ? (
+                        <img
+                          src={me.avatar}
+                          alt={me.name}
+                          className="h-24 w-24 rounded-full object-cover"
+                        />
+                      ) : (
+                        <div className="flex h-24 w-24 items-center justify-center rounded-full bg-gradient-to-br from-purple-500 to-pink-500 text-4xl font-bold">
+                          {(me?.name ?? "U").charAt(0).toUpperCase()}
+                        </div>
+                      )}
 
-                <div>
-                  <h3 className="text-lg font-bold">Your profile</h3>
-                  <p className="text-sm text-neutral-400">Music lover</p>
-                </div>
-              </div>
-
-              <div className="mt-6 grid grid-cols-2 gap-3">
-                <div className="rounded-xl bg-[#0c0c14] p-4">
-                  <p className="text-2xl font-bold">{friends.length}</p>
-                  <p className="mt-1 text-xs text-neutral-400">Friends</p>
-                </div>
-
-                <div className="rounded-xl bg-[#0c0c14] p-4">
-                  <p className="text-2xl font-bold">0</p>
-                  <p className="mt-1 text-xs text-neutral-400">Reactions</p>
-                </div>
-              </div>
-            </div>
-
+                      <div className="min-w-0">
+                        <h3 className="truncate text-lg font-bold">
+                          {me?.name ?? "Your profile"}
+                        </h3>
+                      </div>
+                    </div>
             {/* Your Reactions */}
             <div className="mt-8">
               <div className="mb-4 flex items-center justify-between">

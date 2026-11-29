@@ -81,7 +81,7 @@ try {
   // Never block sign-in because the database save failed
   console.error("Profile sync failed:", err);
 }
-  const res = NextResponse.redirect(new URL("/feed", base));
+const res = NextResponse.redirect(new URL("/setup?spotify=connected", base));
 
   res.cookies.set("spotify_access_token", tokens.access_token, {
     httpOnly: true,
