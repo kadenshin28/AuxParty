@@ -23,7 +23,7 @@ export async function GET(req: NextRequest) {
     response_type: "code",
     client_id: process.env.SPOTIFY_CLIENT_ID!,
     scope:
-      "user-read-currently-playing user-read-playback-state user-read-recently-played user-library-read", 
+      "user-read-currently-playing user-read-playback-state user-read-recently-played user-library-read user-top-read", 
     redirect_uri: process.env.SPOTIFY_REDIRECT_URI!,
     state,
   });

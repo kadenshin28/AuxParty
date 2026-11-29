@@ -6,6 +6,7 @@ import RecentlyPlayed from "./RecentlyPlayed";
 import AddFriends from "./AddFriends";
 import Explore from "./Explore";
 import { friends as initialFriends } from "../lib/friends";
+import ProfileStats from "./ProfileStats";
 import {
   HomeIcon,
   FriendsIcon,
@@ -37,16 +38,17 @@ export default function Feed() {
 
   
 useEffect(() => {
-  async function load() {
+  async function loadFeed() {
     try {
-      const res = await fetch("/api/feed", {
-        cache: "no-store",
-      });
+      const res = await fetch("/api/feed", { cache: "no-store" });
+      if (res.ok) setFriends(await res.json());
+    } catch {
+      console.error("Failed to load feed");
+    }
+  }
 
-      if (res.ok) {
-        setFriends(await res.json());
-      }
-            try {
+  async function loadProfile() {
+    try {
       const res = await fetch("/api/friends/me", { cache: "no-store" });
       const spotify = res.ok ? await res.json() : null;
       const live = spotify?.source === "spotify";
@@ -63,13 +65,10 @@ useEffect(() => {
     } catch {
       console.error("Failed to load profile");
     }
-    } catch {
-      console.error("Failed to load feed");
-    }
   }
 
-
-  load();
+  loadFeed();
+  loadProfile();
 }, []);
 
 
@@ -213,7 +212,11 @@ useEffect(() => {
                         </h3>
                       </div>
                     </div>
-            {/* Your Reactions */}
+
+            {/* Stats */}
+            <ProfileStats />
+
+        {/* Your Reactions */}
             <div className="mt-8">
               <div className="mb-4 flex items-center justify-between">
                 <h3 className="text-xl font-bold">Your Reactions</h3>
