@@ -27,3 +27,21 @@ export async function getTrack(id: string) {
   });
   return res.ok ? res.json() : null;
 }
+
+export async function resolveArtist(name: string): Promise<{ id: string; name: string } | null> {
+  const res = await fetch(
+    `https://api.spotify.com/v1/search?type=artist&limit=1&q=${encodeURIComponent(name)}`,
+    { headers: { Authorization: `Bearer ${await appToken()}` }, cache: "no-store" }
+  );
+  if (!res.ok) return null;
+  const a = (await res.json()).artists?.items?.[0];
+  return a ? { id: a.id, name: a.name } : null; // name = Spotify's exact spelling
+}
+
+export async function searchTracksRaw(q: string, offset = 0): Promise<any[]> {
+  const res = await fetch(
+    `https://api.spotify.com/v1/search?type=track&limit=10&offset=${offset}&q=${encodeURIComponent(q)}`,
+    { headers: { Authorization: `Bearer ${await appToken()}` }, cache: "no-store" }
+  );
+  return res.ok ? (await res.json()).tracks?.items ?? [] : [];
+}

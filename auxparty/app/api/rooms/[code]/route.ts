@@ -1,9 +1,11 @@
 import { NextResponse } from "next/server";
 import { db } from "@/lib/firebaseAdmin";
-import { TOTAL_ROUNDS, pickPrompt } from "@/lib/rooms";
-import { prompts } from "@/lib/prompts";
+import { pickPrompt, scoreRound, makeDeck } from "@/lib/rooms";
+import { TOTAL_ROUNDS, ROUND_SECONDS } from "@/lib/config";
+import { prompts, type Prompt } from "@/lib/prompts";
 import { getTrack } from "@/lib/spotifyApp";
 import { checkTrack } from "@/lib/rules";
+
 type Ctx = { params: Promise<{ code: string }> };
 
 const roomRef = (code: string) => db.collection("rooms").doc(code.toUpperCase());
@@ -21,18 +23,23 @@ export async function GET(req: Request, { params }: Ctx) {
     round: r.round,
     totalRounds: TOTAL_ROUNDS,
     prompt: r.prompt,
-    // player ids are never sent to clients, so nobody can fake being the host
-    players: Object.entries(r.players ?? {}).map(([id, p]: [string, any]) => ({
-      name: p.name,
-      isHost: id === r.hostId,
-      submitted: !!r.submissions?.[id],
-    })),
+    category: r.category ?? "mixed",
+    artist: r.artist ?? null,
+    endsAt: r.endsAt ?? 0,
+    now: Date.now(),
+    players: Object.entries(r.players ?? {})
+      .map(([id, p]: [string, any]) => ({
+        name: p.name,
+        isHost: id === r.hostId,
+        submitted: !!r.submissions?.[id],
+        score: r.scores?.[id] ?? 0,
+      }))
+      .sort((a, b) => b.score - a.score),
     me: {
       joined: !!r.players?.[playerId],
       isHost: playerId === r.hostId,
       submitted: !!r.submissions?.[playerId],
     },
-    // only rounds that were already revealed
     history: r.history ?? [],
   });
 }
@@ -43,16 +50,42 @@ export async function POST(req: Request, { params }: Ctx) {
   if (!playerId) return NextResponse.json({ error: "Missing player" }, { status: 400 });
 
   const ref = roomRef(code);
-  if (action === "submit") {
+
+  // validate the song against the prompt's rules before saving it
+let verified: any = null;
+if (action === "submit") {
   const snap = await ref.get();
-  const rules = prompts.find((p) => p.text === snap.data()?.prompt)?.rules;
+  const room = snap.data();
+  const rules =
+    room?.deck?.find((p: Prompt) => p.text === room.prompt)?.rules ??
+    prompts.find((p) => p.text === room?.prompt)?.rules;
+
+  const full = await getTrack(String(track?.id ?? ""));
+  if (!full) return NextResponse.json({ error: "Couldn't check that song, try again" }, { status: 400 });
+
   if (rules?.length) {
-    const full = await getTrack(String(track?.id ?? ""));
-    if (!full) return NextResponse.json({ error: "Couldn't check that song, try again" }, { status: 400 });
     const problem = checkTrack(full, rules);
     if (problem) return NextResponse.json({ error: problem }, { status: 400 });
   }
+
+  verified = {
+    id: full.id,
+    name: String(full.name).slice(0, 120),
+    artist: (full.artists ?? []).map((a: any) => a.name).join(", ").slice(0, 120),
+    image: full.album?.images?.[2]?.url ?? full.album?.images?.[0]?.url ?? null,
+    url: full.external_urls?.spotify ?? "",
+  };
 }
+
+  // build the deck before the transaction (it calls Spotify)
+  let deck: Prompt[] | null = null;
+  if (action === "start") {
+    const snap = await ref.get();
+    const room = snap.data();
+    if (room && room.hostId === playerId && room.status === "lobby") {
+      deck = await makeDeck(room.category ?? "mixed", room.artist ?? null, TOTAL_ROUNDS);
+    }
+  }
 
   try {
     await db.runTransaction(async (tx) => {
@@ -75,20 +108,23 @@ export async function POST(req: Request, { params }: Ctx) {
         }
 
         case "start": {
-          if (!isHost || room.status !== "lobby") throw new Error("Not allowed");
-          const prompt = pickPrompt([]).text;
+          if (!isHost || room.status !== "lobby" || !deck) throw new Error("Not allowed");
           tx.update(ref, {
             status: "question",
             round: 1,
-            prompt,
-            usedPrompts: [prompt],
+            deck,
+            prompt: deck[0].text,
+            usedPrompts: [deck[0].text],
             submissions: {},
+            scores: {},
+            endsAt: Date.now() + ROUND_SECONDS * 1000,
           });
           break;
         }
 
         case "submit": {
           if (!players[playerId] || room.status !== "question") throw new Error("Not allowed");
+          if (Date.now() > (room.endsAt ?? 0) + 1500) throw new Error("Time's up!");
           if (!track?.id || !track?.name) throw new Error("Invalid song");
           const clean = {
             id: String(track.id).slice(0, 40),
@@ -102,13 +138,28 @@ export async function POST(req: Request, { params }: Ctx) {
         }
 
         case "reveal": {
-          if (!isHost || room.status !== "question") throw new Error("Not allowed");
-          const picks = Object.entries(room.submissions ?? {}).map(([id, t]) => ({
-            player: players[id]?.name ?? "?",
-            track: t,
-          }));
+          if (room.status !== "question") throw new Error("Not allowed");
+          const subs = room.submissions ?? {};
+          const allIn = Object.keys(players).every((id) => subs[id]);
+          const timeUp = Date.now() >= (room.endsAt ?? 0);
+          if (!isHost && !timeUp && !allIn) throw new Error("Not allowed");
+
+          const scored = scoreRound(subs);
+          const scores: Record<string, number> = { ...(room.scores ?? {}) };
+          const picks = Object.entries(subs).map(([id, t]: [string, any]) => {
+            scores[id] = (scores[id] ?? 0) + scored[id].points;
+            return {
+              player: players[id]?.name ?? "?",
+              track: t,
+              points: scored[id].points,
+              shared: scored[id].shared,
+            };
+          });
+          picks.sort((a, b) => b.points - a.points);
+
           tx.update(ref, {
             status: "reveal",
+            scores,
             history: [...(room.history ?? []), { prompt: room.prompt, picks }],
           });
           break;
@@ -120,13 +171,14 @@ export async function POST(req: Request, { params }: Ctx) {
             tx.update(ref, { status: "ended" });
           } else {
             const used = room.usedPrompts ?? [];
-            const prompt = pickPrompt(used).text;
+            const prompt = room.deck?.[room.round]?.text ?? pickPrompt(used, room.category).text;
             tx.update(ref, {
               status: "question",
               round: room.round + 1,
               prompt,
               usedPrompts: [...used, prompt],
               submissions: {},
+              endsAt: Date.now() + ROUND_SECONDS * 1000,
             });
           }
           break;

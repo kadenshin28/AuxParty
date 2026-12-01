@@ -3,10 +3,13 @@
 import { useEffect, useState } from "react";
 import Room from "./Room";
 import { getPlayerId } from "../lib/player";
+import { categories } from "../lib/categories";
 
 export default function Game({ initialCode = "" }: { initialCode?: string }) {
   const [name, setName] = useState("");
   const [playerId, setPlayerId] = useState("");
+  const [category, setCategory] = useState("mixed");
+  const [artist, setArtist] = useState("");
   const [joinCode, setJoinCode] = useState(initialCode.toUpperCase());
   const [roomCode, setRoomCode] = useState("");
   const [error, setError] = useState("");
@@ -25,7 +28,7 @@ export default function Game({ initialCode = "" }: { initialCode?: string }) {
       const res = await fetch("/api/rooms", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ playerId, name }),
+        body: JSON.stringify({ playerId, name, category, artist }),
       });
       const data = await res.json();
       if (!res.ok) return setError(data.error ?? "Could not create room");
@@ -67,6 +70,32 @@ export default function Game({ initialCode = "" }: { initialCode?: string }) {
         placeholder="Your name"
         maxLength={20}
         className="mt-6 w-full rounded-xl border border-white/10 bg-[#15151f] px-4 py-3 text-sm outline-none focus:border-purple-500/50"
+      />
+
+      <p className="mt-6 text-xs text-neutral-500">CATEGORY</p>
+      <div className="mt-2 flex flex-wrap gap-2">
+        {categories.map((c) => (
+          <button
+            key={c.id}
+            onClick={() => setCategory(c.id)}
+            className={`rounded-full border px-4 py-2 text-sm transition ${
+              category === c.id
+                ? "border-purple-500 bg-purple-500/20 text-white"
+                : "border-white/10 text-neutral-400 hover:border-purple-500/40"
+            }`}
+          >
+            {c.emoji} {c.label}
+          </button>
+        ))}
+      </div>
+
+      <p className="mt-6 text-xs text-neutral-500">OR PICK ONE ARTIST</p>
+      <input
+        value={artist}
+        onChange={(e) => setArtist(e.target.value)}
+        placeholder="e.g. Drake, SZA, Queen (overrides category)"
+        maxLength={60}
+        className="mt-2 w-full rounded-xl border border-white/10 bg-[#15151f] px-4 py-3 text-sm outline-none focus:border-purple-500/50"
       />
 
       <button
