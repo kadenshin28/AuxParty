@@ -10,7 +10,9 @@ AuxParty is a multiplayer music trivia game for groups that also tracks your Spo
 - Artist mode: type any artist and the game builds prompts from their real catalog
 - Server-side answer checking against Spotify data (artists, release year, song length, explicit or clean, title rules)
 - Spotify stats: connect your account to see your listening stats and recently played tracks on your profile
+- Listening stats include: Recently played, top artist, how long you listened for, trending songs, and recommended songs.
 - No Spotify login needed to join and play a game
+
 
 ## Tech stack
 Next.js (App Router), TypeScript, Tailwind CSS, Firebase Firestore (via firebase-admin), Spotify Web API
