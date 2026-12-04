@@ -1,10 +1,11 @@
 import { NextResponse } from "next/server";
 import { db } from "@/lib/firebaseAdmin";
 import { pickPrompt, scoreRound, makeDeck } from "@/lib/rooms";
-import { TOTAL_ROUNDS, ROUND_SECONDS } from "@/lib/config";
+import { TOTAL_ROUNDS, ROUND_SECONDS, TIME_OPTIONS } from "@/lib/config";
 import { prompts, type Prompt } from "@/lib/prompts";
 import { getTrack } from "@/lib/spotifyApp";
 import { checkTrack } from "@/lib/rules";
+
 
 type Ctx = { params: Promise<{ code: string }> };
 
@@ -26,6 +27,7 @@ export async function GET(req: Request, { params }: Ctx) {
     category: r.category ?? "mixed",
     artist: r.artist ?? null,
     endsAt: r.endsAt ?? 0,
+    roundSeconds: r.roundSeconds ?? ROUND_SECONDS,
     now: Date.now(),
     players: Object.entries(r.players ?? {})
       .map(([id, p]: [string, any]) => ({
@@ -46,7 +48,7 @@ export async function GET(req: Request, { params }: Ctx) {
 
 export async function POST(req: Request, { params }: Ctx) {
   const { code } = await params;
-  const { action, playerId, name, track } = await req.json();
+  const { action, playerId, name, track, seconds } = await req.json();
   if (!playerId) return NextResponse.json({ error: "Missing player" }, { status: 400 });
 
   const ref = roomRef(code);
@@ -79,14 +81,14 @@ if (action === "submit") {
 
   // build the deck before the transaction (it calls Spotify)
   let deck: Prompt[] | null = null;
-  if (action === "start") {
-    const snap = await ref.get();
-    const room = snap.data();
-    if (room && room.hostId === playerId && room.status === "lobby") {
-      deck = await makeDeck(room.category ?? "mixed", room.artist ?? null, TOTAL_ROUNDS);
-    }
+if (action === "start") {
+  const snap = await ref.get();
+  const room = snap.data();
+  if (room && room.hostId === playerId && room.status === "lobby") {
+    deck = await makeDeck(room.category ?? "mixed", room.artist ?? null, TOTAL_ROUNDS);
+    console.log("START", { artist: room.artist, category: room.category }, deck.map((p) => p.text));
   }
-
+}
   try {
     await db.runTransaction(async (tx) => {
       const snap = await tx.get(ref);
@@ -106,8 +108,14 @@ if (action === "submit") {
           tx.update(ref, { [`players.${playerId}`]: { name: cleanName } });
           break;
         }
+        case "setTime": {
+        if (!isHost || room.status !== "lobby") throw new Error("Not allowed");
+        if (!TIME_OPTIONS.includes(Number(seconds))) throw new Error("Invalid time");
+        tx.update(ref, { roundSeconds: Number(seconds) });
+        break;
+        }
 
-        case "start": {
+       case "start": {
           if (!isHost || room.status !== "lobby" || !deck) throw new Error("Not allowed");
           tx.update(ref, {
             status: "question",
@@ -117,11 +125,10 @@ if (action === "submit") {
             usedPrompts: [deck[0].text],
             submissions: {},
             scores: {},
-            endsAt: Date.now() + ROUND_SECONDS * 1000,
+            endsAt: Date.now() + (room.roundSeconds ?? ROUND_SECONDS) * 1000,
           });
           break;
         }
-
         case "submit": {
           if (!players[playerId] || room.status !== "question") throw new Error("Not allowed");
           if (Date.now() > (room.endsAt ?? 0) + 1500) throw new Error("Time's up!");

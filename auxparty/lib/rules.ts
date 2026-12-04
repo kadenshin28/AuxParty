@@ -3,7 +3,7 @@ import type { Rule } from "./prompts";
 const norm = (s: string) => s.toLowerCase().trim();
 
 // removes "(feat. X)", "[Remix]" and " - Remastered 2011" so word counts are fair
-const cleanTitle = (t: string) =>
+export const cleanTitle = (t: string) =>
   t.replace(/\(.*?\)|\[.*?\]/g, "").replace(/\s+-\s+.*$/, "").trim();
 
 const fmt = (sec: number) => `${Math.floor(sec / 60)}:${String(Math.round(sec % 60)).padStart(2, "0")}`;
@@ -49,7 +49,7 @@ export function checkTrack(track: any, rules: Rule[]): string | null {
       case "titleWord": {
         const words = title.split(/[^a-z0-9]+/);
         if (!rule.words.some((w) => words.includes(norm(w)))) {
-          return "The title doesn't have a word that fits this prompt.";
+          return `The title needs the word "${rule.words[0]}" in it.`;
         }
         break;
       }
@@ -79,6 +79,18 @@ export function checkTrack(track: any, rules: Rule[]): string | null {
           return rule.value
             ? "That needs to be the explicit version."
             : "That needs to be a clean (non-explicit) song.";
+        }
+        break;
+      }
+      case "album": {
+        if (norm(cleanTitle(track.album?.name ?? "")) !== norm(rule.name)) {
+          return `That song needs to be from the album "${rule.name}".`;
+        }
+        break;
+      }
+      case "trackNumber": {
+        if ((track.track_number ?? 99) > rule.max) {
+          return "That song needs to be the first track on its album.";
         }
         break;
       }

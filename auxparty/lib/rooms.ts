@@ -1,5 +1,6 @@
 import { prompts, type Prompt } from "./prompts";
-import { buildArtistDeck } from "./artistDeck";
+import { buildArtistDeck, fallbackArtistDeck } from "./artistDeck";
+import { buildGenreDeck } from "./genreDeck";
 
 export function makeCode() {
   const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -34,18 +35,22 @@ export async function makeDeck(
   count: number
 ): Promise<Prompt[]> {
   let deck: Prompt[] = [];
-  if (artist) {
-    try {
-      deck = await buildArtistDeck(artist, count);
-    } catch (e) {
-      console.error("Artist deck failed, falling back to category prompts", e);
-    }
+  try {
+    if (artist) deck = await buildArtistDeck(artist, count);
+    else if (category !== "niche") deck = await buildGenreDeck(category, count);
+  } catch (e) {
+    console.error("Deck generation failed", e);
+    if (artist) deck = fallbackArtistDeck(artist, count); // stays about this artist only
   }
-  const used = deck.map((p) => p.text);
-  while (deck.length < count) {
-    const p = pickPrompt(used, category);
-    deck.push(p);
-    used.push(p.text);
+
+  // top up from the hand-written list (never used for artist games)
+  if (!artist) {
+    const used = deck.map((p) => p.text);
+    while (deck.length < count) {
+      const p = pickPrompt(used, category);
+      deck.push(p);
+      used.push(p.text);
+    }
   }
   return JSON.parse(JSON.stringify(deck)); // Firestore rejects undefined values
 }
