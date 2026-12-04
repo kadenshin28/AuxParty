@@ -8,7 +8,7 @@ export type Rule =
   | { type: "titleWords"; min?: number; max?: number }
   | { type: "titleRegex"; pattern: string; hint: string; flags?: string }
   | { type: "duration"; minSec?: number; maxSec?: number }
-  | { type: "explicit"; value: boolean }
+
   | { type: "album"; name: string }
   | { type: "trackNumber"; max: number };
 

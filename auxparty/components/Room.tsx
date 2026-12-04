@@ -5,7 +5,8 @@ import TrackPicker, { Track } from "./TrackPicker";
 import { categories } from "../lib/categories";
 import { ROUND_SECONDS, TIME_OPTIONS } from "../lib/config";
 
-type Pick = { player: string; track: Track; points: number; shared: number };
+
+type Pick = { player: string; track: Track; points: number; shared: number; plays: number | null };
 type Round = { prompt: string; picks: Pick[] };
 type Player = { name: string; isHost: boolean; submitted: boolean; score: number };
 type RoomState = {
@@ -23,10 +24,11 @@ type RoomState = {
   me: { joined: boolean; isHost: boolean; submitted: boolean };
   history: Round[];
 };
+const tier = (pts: number) =>
+  pts >= 150 ? "Underground" : pts >= 100 ? "Indie" : pts >= 50 ? "Mainstream" : "Platinum";
 
-const rarity = (shared: number) =>
-  shared === 1 ? "💎 Rare find" : shared === 2 ? "Shared pick" : "Everybody's pick";
-
+const fmtPlays = (n: number) =>
+  n >= 1e9 ? `${(n / 1e9).toFixed(1)}B` : n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1e3 ? `${Math.round(n / 1e3)}K` : `${n}`;
 function Leaderboard({ players }: { players: Player[] }) {
   return (
     <div className="mb-6 flex flex-col gap-2">
@@ -67,7 +69,10 @@ function PickList({ round }: { round: Round }) {
             </div>
             <div className="text-right">
               <p className="text-sm font-bold">+{p.points}</p>
-              <p className="text-[10px] text-neutral-400">{rarity(p.shared)}</p>
+              <p className="text-[10px] text-neutral-400">{tier(p.points)}</p>
+              {p.plays != null && (
+                <p className="text-[10px] text-neutral-500">{fmtPlays(p.plays)} plays</p>
+              )}
             </div>
           </a>
         ))}

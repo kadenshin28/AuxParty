@@ -2,10 +2,10 @@ import { NextResponse } from "next/server";
 import { db } from "@/lib/firebaseAdmin";
 import { pickPrompt, scoreRound, makeDeck } from "@/lib/rooms";
 import { TOTAL_ROUNDS, ROUND_SECONDS, TIME_OPTIONS } from "@/lib/config";
-import { prompts, type Prompt } from "@/lib/prompts";
+import { prompts, type Prompt, type Rule } from "@/lib/prompts";
 import { getTrack } from "@/lib/spotifyApp";
 import { checkTrack } from "@/lib/rules";
-
+import { getPlays } from "@/lib/plays"; // remove this line if Spotify popularity works for you (see below)
 
 type Ctx = { params: Promise<{ code: string }> };
 
@@ -53,42 +53,53 @@ export async function POST(req: Request, { params }: Ctx) {
 
   const ref = roomRef(code);
 
-  // validate the song against the prompt's rules before saving it
-let verified: any = null;
-if (action === "submit") {
-  const snap = await ref.get();
-  const room = snap.data();
-  const rules =
-    room?.deck?.find((p: Prompt) => p.text === room.prompt)?.rules ??
-    prompts.find((p) => p.text === room?.prompt)?.rules;
+  // validate the song against the prompt's rules, and build the saved version from Spotify's data
+  let verified: any = null;
+  if (action === "submit") {
+    const snap = await ref.get();
+    const room = snap.data();
 
-  const full = await getTrack(String(track?.id ?? ""));
-  if (!full) return NextResponse.json({ error: "Couldn't check that song, try again" }, { status: 400 });
+    let rules: Rule[] | undefined =
+      room?.deck?.find((p: Prompt) => p.text === room.prompt)?.rules ??
+      prompts.find((p) => p.text === room?.prompt)?.rules;
+    if (room?.artist) {
+      // in artist games every answer must be by that artist
+      rules = [{ type: "artists", all: [room.artist] }, ...(rules ?? [])];
+    }
 
-  if (rules?.length) {
-    const problem = checkTrack(full, rules);
-    if (problem) return NextResponse.json({ error: problem }, { status: 400 });
+    const full = await getTrack(String(track?.id ?? ""));
+    if (!full) return NextResponse.json({ error: "Couldn't check that song, try again" }, { status: 400 });
+
+    if (rules?.length) {
+      const problem = checkTrack(full, rules);
+      if (problem) return NextResponse.json({ error: problem }, { status: 400 });
+    }
+
+    const popularity = typeof full.popularity === "number" ? full.popularity : null;
+    // only look up play counts when Spotify doesn't give us popularity
+    const plays = popularity === null ? await getPlays(full.external_ids?.isrc) : null; // remove if popularity works
+
+    verified = {
+      id: full.id,
+      name: String(full.name).slice(0, 120),
+      artist: (full.artists ?? []).map((a: any) => a.name).join(", ").slice(0, 120),
+      image: full.album?.images?.[2]?.url ?? full.album?.images?.[0]?.url ?? null,
+      url: full.external_urls?.spotify ?? "",
+      popularity,
+      plays,
+    };
   }
-
-  verified = {
-    id: full.id,
-    name: String(full.name).slice(0, 120),
-    artist: (full.artists ?? []).map((a: any) => a.name).join(", ").slice(0, 120),
-    image: full.album?.images?.[2]?.url ?? full.album?.images?.[0]?.url ?? null,
-    url: full.external_urls?.spotify ?? "",
-  };
-}
 
   // build the deck before the transaction (it calls Spotify)
   let deck: Prompt[] | null = null;
-if (action === "start") {
-  const snap = await ref.get();
-  const room = snap.data();
-  if (room && room.hostId === playerId && room.status === "lobby") {
-    deck = await makeDeck(room.category ?? "mixed", room.artist ?? null, TOTAL_ROUNDS);
-    console.log("START", { artist: room.artist, category: room.category }, deck.map((p) => p.text));
+  if (action === "start") {
+    const snap = await ref.get();
+    const room = snap.data();
+    if (room && room.hostId === playerId && room.status === "lobby") {
+      deck = await makeDeck(room.category ?? "mixed", room.artist ?? null, TOTAL_ROUNDS);
+    }
   }
-}
+
   try {
     await db.runTransaction(async (tx) => {
       const snap = await tx.get(ref);
@@ -96,6 +107,7 @@ if (action === "start") {
       const room = snap.data()!;
       const isHost = room.hostId === playerId;
       const players = room.players ?? {};
+      const roundMs = (room.roundSeconds ?? ROUND_SECONDS) * 1000;
 
       switch (action) {
         case "join": {
@@ -108,14 +120,15 @@ if (action === "start") {
           tx.update(ref, { [`players.${playerId}`]: { name: cleanName } });
           break;
         }
+
         case "setTime": {
-        if (!isHost || room.status !== "lobby") throw new Error("Not allowed");
-        if (!TIME_OPTIONS.includes(Number(seconds))) throw new Error("Invalid time");
-        tx.update(ref, { roundSeconds: Number(seconds) });
-        break;
+          if (!isHost || room.status !== "lobby") throw new Error("Not allowed");
+          if (!TIME_OPTIONS.includes(Number(seconds))) throw new Error("Invalid time");
+          tx.update(ref, { roundSeconds: Number(seconds) });
+          break;
         }
 
-       case "start": {
+        case "start": {
           if (!isHost || room.status !== "lobby" || !deck) throw new Error("Not allowed");
           tx.update(ref, {
             status: "question",
@@ -125,22 +138,16 @@ if (action === "start") {
             usedPrompts: [deck[0].text],
             submissions: {},
             scores: {},
-            endsAt: Date.now() + (room.roundSeconds ?? ROUND_SECONDS) * 1000,
+            endsAt: Date.now() + roundMs,
           });
           break;
         }
+
         case "submit": {
           if (!players[playerId] || room.status !== "question") throw new Error("Not allowed");
           if (Date.now() > (room.endsAt ?? 0) + 1500) throw new Error("Time's up!");
-          if (!track?.id || !track?.name) throw new Error("Invalid song");
-          const clean = {
-            id: String(track.id).slice(0, 40),
-            name: String(track.name).slice(0, 120),
-            artist: String(track.artist ?? "").slice(0, 120),
-            image: track.image ? String(track.image).slice(0, 300) : null,
-            url: String(track.url ?? "").slice(0, 300),
-          };
-          tx.update(ref, { [`submissions.${playerId}`]: clean });
+          if (!verified) throw new Error("Invalid song");
+          tx.update(ref, { [`submissions.${playerId}`]: verified });
           break;
         }
 
@@ -160,6 +167,7 @@ if (action === "start") {
               track: t,
               points: scored[id].points,
               shared: scored[id].shared,
+              plays: scored[id].plays,
             };
           });
           picks.sort((a, b) => b.points - a.points);
@@ -185,7 +193,7 @@ if (action === "start") {
               prompt,
               usedPrompts: [...used, prompt],
               submissions: {},
-              endsAt: Date.now() + ROUND_SECONDS * 1000,
+              endsAt: Date.now() + roundMs,
             });
           }
           break;

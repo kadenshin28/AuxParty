@@ -1,6 +1,7 @@
 import { prompts, type Prompt } from "./prompts";
 import { buildArtistDeck, fallbackArtistDeck } from "./artistDeck";
 import { buildGenreDeck } from "./genreDeck";
+import { PLAYS_LOW, PLAYS_HIGH } from "./config";
 
 export function makeCode() {
   const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -15,16 +16,41 @@ export function pickPrompt(used: string[], category: string = "mixed"): Prompt {
   return pool[Math.floor(Math.random() * pool.length)];
 }
 
-// rarer picks are worth more: unique = 100, shared by 2 = 50, 3+ = 25
-export function scoreRound(subs: Record<string, { name: string; artist: string }>) {
-  const key = (t: { name: string; artist: string }) => `${t.name}|${t.artist}`.toLowerCase();
+type Sub = {
+  name: string;
+  artist: string;
+  plays?: number | null;
+  popularity?: number | null;
+};
+
+// the rarer the song is globally, the more it's worth (10 to 200 points)
+export function scoreRound(subs: Record<string, Sub>) {
+  const key = (t: Sub) => `${t.name}|${t.artist}`.toLowerCase();
   const counts: Record<string, number> = {};
   for (const t of Object.values(subs)) counts[key(t)] = (counts[key(t)] ?? 0) + 1;
 
-  const out: Record<string, { points: number; shared: number }> = {};
+  const clamp = (n: number) => Math.round(Math.min(200, Math.max(10, n)));
+  const out: Record<string, { points: number; shared: number; plays: number | null }> = {};
+
   for (const [pid, t] of Object.entries(subs)) {
     const n = counts[key(t)];
-    out[pid] = { points: n === 1 ? 100 : n === 2 ? 50 : 25, shared: n };
+    let points: number;
+
+    if (typeof t.plays === "number") {
+      // global play count, on a log scale between PLAYS_LOW and PLAYS_HIGH
+      const lo = Math.log10(PLAYS_LOW);
+      const hi = Math.log10(PLAYS_HIGH);
+      const x = (Math.log10(Math.max(t.plays, 1)) - lo) / (hi - lo); // 0 = rare, 1 = huge
+      points = clamp(200 - x * 190);
+    } else if (typeof t.popularity === "number") {
+      // Spotify popularity (0-100), if your app still gets it
+      points = clamp(10 + (100 - t.popularity) * 1.9);
+    } else {
+      // fallback: how many players in this room picked the same song
+      points = n === 1 ? 100 : n === 2 ? 50 : 25;
+    }
+
+    out[pid] = { points, shared: n, plays: typeof t.plays === "number" ? t.plays : null };
   }
   return out;
 }
